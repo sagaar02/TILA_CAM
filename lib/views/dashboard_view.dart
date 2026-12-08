@@ -129,45 +129,70 @@ class _DashboardViewState extends State<DashboardView> {
         child: ListenableBuilder(
           listenable: widget.controller,
           builder: (context, _) {
-            return Column(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 920),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _ConfigurationCard(
-                              hostController: _hostController,
-                              pathController: _pathController,
-                              connectionState:
-                                  widget.controller.connectionState,
-                              isActiveSession:
-                                  widget.controller.isActiveSession,
-                              onHostChanged: (value) => widget.controller
-                                  .updateEndpointInputs(host: value),
-                              onPathChanged: (value) => widget.controller
-                                  .updateEndpointInputs(path: value),
-                              onToggleConnection: _handleToggleConnection,
-                            ),
-                            const SizedBox(height: 14),
-                            StreamPlayer(controller: widget.controller),
-                          ],
-                        ),
+            final scrollableMainContent = Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 920),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _ConfigurationCard(
+                        hostController: _hostController,
+                        pathController: _pathController,
+                        connectionState: widget.controller.connectionState,
+                        isActiveSession: widget.controller.isActiveSession,
+                        onHostChanged: (value) => widget.controller
+                            .updateEndpointInputs(host: value),
+                        onPathChanged: (value) => widget.controller
+                            .updateEndpointInputs(path: value),
+                        onToggleConnection: _handleToggleConnection,
                       ),
-                    ),
+                      const SizedBox(height: 14),
+                      StreamPlayer(controller: widget.controller),
+                    ],
                   ),
                 ),
-                _HardwareControlPanel(
-                  controller: widget.controller,
-                  onToggleFlash: _handleToggleFlash,
-                  onResolutionChanged: _handleResolutionChange,
-                  onCaptureSnapshot: _handleCaptureSnapshot,
-                ),
-              ],
+              ),
+            );
+
+            final controlPanel = _HardwareControlPanel(
+              controller: widget.controller,
+              onToggleFlash: _handleToggleFlash,
+              onResolutionChanged: _handleResolutionChange,
+              onCaptureSnapshot: _handleCaptureSnapshot,
+            );
+
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                // Keep the bottom bar pinned on normal viewports, and fold
+                // everything into one scroll container on short/landscape or
+                // keyboard-constrained screens to prevent bottom overflows.
+                if (constraints.maxHeight < 480) {
+                  return SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        scrollableMainContent,
+                        controlPanel,
+                      ],
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: scrollableMainContent,
+                      ),
+                    ),
+                    controlPanel,
+                  ],
+                );
+              },
             );
           },
         ),

@@ -295,13 +295,13 @@ class _IdlePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFF111822),
                 shape: BoxShape.circle,
@@ -309,22 +309,23 @@ class _IdlePlaceholder extends StatelessWidget {
               ),
               child: const Icon(
                 Icons.sensors_off_rounded,
-                size: 30,
+                size: 26,
                 color: Color(0xFF6E7681),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             const Text(
               'STREAM DISCONNECTED',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'monospace',
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 1.0,
                 color: Color(0xFFC9D1D9),
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             Text(
               endpointPreview,
               textAlign: TextAlign.center,
@@ -364,22 +365,23 @@ class _BufferingOverlay extends StatelessWidget {
     return ColoredBox(
       color: const Color(0xCC070A0F),
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(
-                width: 32,
-                height: 32,
+                width: 30,
+                height: 30,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
                   color: Color(0xFFF59E0B),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Text(
                 title,
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 12.5,
@@ -419,8 +421,8 @@ class _ErrorOverlay extends StatelessWidget {
     return ColoredBox(
       color: const Color(0xEB0B0F15),
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(
@@ -428,15 +430,16 @@ class _ErrorOverlay extends StatelessWidget {
               children: [
                 const Icon(
                   Icons.error_outline_rounded,
-                  size: 32,
+                  size: 28,
                   color: Color(0xFFEF4444),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 const Text(
                   'STREAM CONNECTION FAILED',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontFamily: 'monospace',
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.9,
                     color: Color(0xFFFCA5A5),
@@ -464,7 +467,7 @@ class _ErrorOverlay extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 FilledButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded, size: 18),

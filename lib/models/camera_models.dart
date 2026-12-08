@@ -97,19 +97,36 @@ class CameraEndpointConfig {
   final int controlPort;
   final String streamPath;
 
-  /// Parses user-entered host (e.g. `10.0.2.2:8081` or `192.168.1.50`) and
-  /// port/path (e.g. `/stream` or `:81/stream` or `8081/stream`) into validated
-  /// stream and control endpoints.
+  /// Parses user-entered host (e.g. `10.0.2.2:8081`, `192.168.1.15:8081/`, or
+  /// `192.168.1.50`) and port/path (e.g. `/stream`, `:81/stream`, `8081/`, or
+  /// `8081/stream`) into validated stream and control endpoints.
   factory CameraEndpointConfig.parse({
     required String hostInput,
     required String portAndPathInput,
   }) {
     var cleanHost = hostInput.trim();
-    cleanHost = cleanHost.replaceFirst(RegExp(r'^https?://', caseSensitive: false), '');
-    cleanHost = cleanHost.replaceAll(RegExp(r'/+$'), '');
+    cleanHost = cleanHost.replaceFirst(
+      RegExp(r'^https?://', caseSensitive: false),
+      '',
+    );
 
     if (cleanHost.isEmpty) {
       throw const FormatException('Host IP address cannot be empty.');
+    }
+
+    // Separate any accidental path or trailing slashes attached to hostInput
+    // (e.g. "192.168.1.15:8081/" or "192.168.1.15:8081/stream").
+    String? embeddedHostPath;
+    final slashIndex = cleanHost.indexOf('/');
+    if (slashIndex != -1) {
+      final rawEmbedded = cleanHost.substring(slashIndex).trim();
+      cleanHost = cleanHost.substring(0, slashIndex).trim();
+      final sanitizedEmbedded = rawEmbedded.replaceAll(RegExp(r'/+$'), '');
+      if (sanitizedEmbedded.isNotEmpty) {
+        embeddedHostPath = sanitizedEmbedded.startsWith('/')
+            ? sanitizedEmbedded
+            : '/$sanitizedEmbedded';
+      }
     }
 
     String host = cleanHost;
@@ -118,13 +135,17 @@ class CameraEndpointConfig {
     final colonIndex = cleanHost.lastIndexOf(':');
     if (colonIndex != -1 && !cleanHost.contains(']')) {
       final potentialHost = cleanHost.substring(0, colonIndex).trim();
-      final potentialPort = cleanHost.substring(colonIndex + 1).trim();
-      final parsed = int.tryParse(potentialPort);
-      if (parsed == null || parsed < 1 || parsed > 65535) {
-        throw FormatException('Invalid port "$potentialPort" in host address.');
+      final potentialPort =
+          cleanHost.substring(colonIndex + 1).replaceAll(RegExp(r'/+$'), '').trim();
+
+      if (potentialPort.isNotEmpty) {
+        final parsed = int.tryParse(potentialPort);
+        if (parsed == null || parsed < 1 || parsed > 65535) {
+          throw FormatException('Invalid port "$potentialPort" in host address.');
+        }
+        hostPort = parsed;
       }
       host = potentialHost;
-      hostPort = parsed;
     }
 
     if (host.isEmpty) {
@@ -133,30 +154,40 @@ class CameraEndpointConfig {
 
     var cleanPathPart = portAndPathInput.trim();
     int? pathPort;
-    String streamPath = '/stream';
+    String streamPath = embeddedHostPath ?? '/stream';
 
     if (cleanPathPart.isNotEmpty) {
-      if (cleanPathPart.startsWith(':')) {
-        cleanPathPart = cleanPathPart.substring(1);
-      }
-      final portPrefixMatch = RegExp(r'^(\d+)(/.*)?$').firstMatch(cleanPathPart);
+      // Normalize leading colons/slashes like ":8081/stream", "/8081/", "8081/".
+      final portPrefixMatch =
+          RegExp(r'^[:/]*(\d+)(?:/(.*))?$').firstMatch(cleanPathPart);
       if (portPrefixMatch != null) {
-        final parsed = int.tryParse(portPrefixMatch.group(1)!);
+        final portToken = portPrefixMatch.group(1)!;
+        final parsed = int.tryParse(portToken);
         if (parsed == null || parsed < 1 || parsed > 65535) {
-          throw FormatException('Invalid port "${portPrefixMatch.group(1)}" in stream path.');
+          throw FormatException('Invalid port "$portToken" in stream path.');
         }
         pathPort = parsed;
-        streamPath = portPrefixMatch.group(2) ?? '/stream';
+
+        final remainder =
+            (portPrefixMatch.group(2) ?? '').replaceAll(RegExp(r'^/+|/+$'), '');
+        if (remainder.isNotEmpty) {
+          streamPath = '/$remainder';
+        }
       } else {
-        streamPath = cleanPathPart.startsWith('/') ? cleanPathPart : '/$cleanPathPart';
+        final trimmedPath =
+            cleanPathPart.replaceAll(RegExp(r'^[:/]+|/+$'), '');
+        if (trimmedPath.isNotEmpty) {
+          streamPath = '/$trimmedPath';
+        }
       }
     }
 
     final resolvedStreamPort = pathPort ?? hostPort ?? defaultEspStreamPort;
     // Standard AI-Thinker CameraWebServer exposes /stream on :81 and /control on :80.
     // Mock servers or custom single-port proxies (e.g. :8081) serve both on the same port.
-    final resolvedControlPort =
-        resolvedStreamPort == defaultEspStreamPort ? defaultEspControlPort : resolvedStreamPort;
+    final resolvedControlPort = resolvedStreamPort == defaultEspStreamPort
+        ? defaultEspControlPort
+        : resolvedStreamPort;
 
     return CameraEndpointConfig(
       host: host,

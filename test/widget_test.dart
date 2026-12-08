@@ -7,6 +7,7 @@ import 'package:esp32_cam_monitor/controllers/camera_controller.dart';
 import 'package:esp32_cam_monitor/main.dart';
 import 'package:esp32_cam_monitor/models/camera_models.dart';
 import 'package:esp32_cam_monitor/services/mjpeg_stream_service.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -44,6 +45,70 @@ void main() {
         config.buildControlUri(variable: 'framesize', value: 8).toString(),
         'http://192.168.1.50/control?var=framesize&val=8',
       );
+    });
+
+    test('sanitizes host with embedded port/trailing slash and path variations', () {
+      final cases = <({
+        String host,
+        String path,
+        String expectedStream,
+        String expectedControl,
+      })>[
+        (
+          host: '172.19.58.147:8081',
+          path: '/stream',
+          expectedStream: 'http://172.19.58.147:8081/stream',
+          expectedControl: 'http://172.19.58.147:8081/control?var=led_intensity&val=255',
+        ),
+        (
+          host: '192.168.1.15:8081/',
+          path: '/stream',
+          expectedStream: 'http://192.168.1.15:8081/stream',
+          expectedControl: 'http://192.168.1.15:8081/control?var=led_intensity&val=255',
+        ),
+        (
+          host: '192.168.1.15:8081/stream',
+          path: '',
+          expectedStream: 'http://192.168.1.15:8081/stream',
+          expectedControl: 'http://192.168.1.15:8081/control?var=led_intensity&val=255',
+        ),
+        (
+          host: '192.168.1.15',
+          path: '8081/',
+          expectedStream: 'http://192.168.1.15:8081/stream',
+          expectedControl: 'http://192.168.1.15:8081/control?var=led_intensity&val=255',
+        ),
+        (
+          host: '192.168.1.15',
+          path: ':8081/stream/',
+          expectedStream: 'http://192.168.1.15:8081/stream',
+          expectedControl: 'http://192.168.1.15:8081/control?var=led_intensity&val=255',
+        ),
+        (
+          host: '192.168.1.15:8081',
+          path: 'stream',
+          expectedStream: 'http://192.168.1.15:8081/stream',
+          expectedControl: 'http://192.168.1.15:8081/control?var=led_intensity&val=255',
+        ),
+        (
+          host: '192.168.1.15:',
+          path: '/stream',
+          expectedStream: 'http://192.168.1.15:81/stream',
+          expectedControl: 'http://192.168.1.15/control?var=led_intensity&val=255',
+        ),
+      ];
+
+      for (final c in cases) {
+        final config = CameraEndpointConfig.parse(
+          hostInput: c.host,
+          portAndPathInput: c.path,
+        );
+        expect(config.buildStreamUri().toString(), c.expectedStream);
+        expect(
+          config.buildControlUri(variable: 'led_intensity', value: 255).toString(),
+          c.expectedControl,
+        );
+      }
     });
   });
 
@@ -201,6 +266,42 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Retry Connection'), findsOneWidget);
+    });
+
+    testWidgets('renders without overflow on compact mobile and 16:9 error states', (
+      WidgetTester tester,
+    ) async {
+      final failingService = MjpegStreamService(
+        clientFactory: () => MockClient.streaming((request, bodyStream) async {
+          throw const SocketException(
+            'Connection timed out while connecting to 172.19.58.147:8081/stream',
+          );
+        }),
+      );
+
+      final controller = CameraController(streamService: failingService);
+      controller.setAspectRatio(ViewportAspectRatio.sixteenByNine);
+      addTearDown(controller.dispose);
+
+      for (final size in const [
+        Size(360, 640),
+        Size(360, 420),
+        Size(640, 360),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(Esp32CamMonitorApp(controller: controller));
+        await tester.tap(find.text('Connect'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('STREAM CONNECTION FAILED'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await controller.disconnect();
+        await tester.pumpAndSettle();
+      }
     });
   });
 }
